@@ -73,7 +73,10 @@ class HoneywellProfile:
     """Text login: EVL sends 'Login:', client sends password, EVL replies 'OK'."""
     name = "honeywell"
     # Messages whose latest copy is worth replaying to a new client (current state).
-    cache_prefixes = (b"%00", b"%02", b"%FF")
+    # Not %02 (zone state change): it's an event, and the EVL doesn't reliably send
+    # one when zones close, so the last copy can claim a zone is open hours later.
+    # A client that got it on connect marked that zone faulted "now".
+    cache_prefixes = (b"%00", b"%FF")
     refresh_cmd = b"^02,$" + CRLF        # dump zone timers -> fresh %FF
     poll_cmd = b"^00,$" + CRLF           # keepalive / watchdog poll
     poll_code = b"00"
@@ -81,6 +84,33 @@ class HoneywellProfile:
     def cache_key(self, line: bytes):
         head = line.split(b",", 1)[0].strip()
         return head if head in self.cache_prefixes else None
+
+    @staticmethod
+    def age_cached(line: bytes, age: float) -> bytes:
+        """A cached line brought up to date for replay after `age` seconds.
+
+        %FF zone timers count down one tick per 5 s from 0xFFFF (open) to 0x0000
+        (closed too long ago). Replayed as-is, an old dump says every zone closed
+        more recently than it did, and clients show that as recent activity, so
+        count the closed zones' timers down by the time since the dump. 0xFFFF
+        (open) is left alone."""
+        if not line.startswith(b"%FF,"):
+            return line
+        ticks = int(age // 5)
+        if ticks <= 0:
+            return line
+        try:
+            body = line[4:].split(b"$", 1)[0].decode("ascii")
+            out = []
+            for i in range(0, len(body) - len(body) % 4, 4):
+                v = int(body[i + 2:i + 4] + body[i:i + 2], 16)   # little endian
+                if v != 0xFFFF:
+                    v = max(0, v - ticks)
+                h = "%04X" % v
+                out.append(h[2:] + h[:2])
+            return b"%FF," + "".join(out).encode("ascii") + b"$" + CRLF
+        except ValueError:
+            return line
 
     @staticmethod
     def _code(line: bytes):
@@ -149,6 +179,10 @@ class DscProfile:
 
     def cache_key(self, line: bytes):
         return None
+
+    @staticmethod
+    def age_cached(line: bytes, age: float) -> bytes:
+        return line
 
     def cmd_code(self, line: bytes):
         head = line[:3]
@@ -227,7 +261,7 @@ class Proxy:
         self.down_since = time.monotonic()   # None while the EVL link is connected
         self.stall_logged = False
         self.last_reply = 0.0            # when the EVL last answered any command
-        self.cache = {}                  # prefix -> last raw line
+        self.cache = {}                  # prefix -> (last raw line, when received)
         # Commands sent upstream and not yet answered by the EVL, oldest first:
         # [owner writer, command code, time sent]. owner is None for the proxy's own
         # commands, and for ones the proxy already answered itself after
@@ -277,7 +311,7 @@ class Proxy:
                     raise ConnectionError("EVL closed the connection")
                 key = self.profile.cache_key(line)
                 if key:
-                    self.cache[key] = line
+                    self.cache[key] = (line, time.monotonic())
                 code = self.profile.reply_code(line)
                 if code is None:
                     self._broadcast(line)
@@ -450,8 +484,9 @@ class Proxy:
 
             # Give the new client current state: replay cached messages and ask
             # the panel to re-send state.
-            for line in self.cache.values():
-                writer.write(line)
+            now = time.monotonic()
+            for line, got in self.cache.values():
+                writer.write(self.profile.age_cached(line, now - got))
             await writer.drain()
             self._send_upstream(None, self.profile.refresh_cmd)
 
