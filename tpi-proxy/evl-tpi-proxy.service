@@ -1,5 +1,6 @@
 # systemd unit for running the proxy on a normal Linux host (e.g. the Ubuntu box)
-# instead of an OpenWrt router.
+# instead of an OpenWrt router. On a Raspberry Pi or other Debian-based host, use the
+# .deb in raspberrypi-package/ instead, which installs this for you. By hand:
 #
 #   sudo cp tpi_proxy.py /usr/local/bin/tpi_proxy.py
 #   sudo cp tpi-proxy.conf.example /etc/tpi-proxy.conf   # edit it, chmod 600
@@ -18,6 +19,8 @@ EnvironmentFile=/etc/tpi-proxy.conf
 ExecStart=/usr/bin/python3 /usr/local/bin/tpi_proxy.py
 Restart=on-failure
 RestartSec=5
+# Exit code 2 = EVL_HOST/EVL_PASS not set; retrying can't fix that.
+RestartPreventExitStatus=2
 DynamicUser=yes
 
 [Install]

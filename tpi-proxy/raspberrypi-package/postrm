@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+UNIT=evl-tpi-proxy.service
+[ -d /run/systemd/system ] && systemctl daemon-reload || true
+if [ -x /usr/bin/deb-systemd-helper ]; then
+	case "$1" in
+	remove)
+		deb-systemd-helper mask "$UNIT" >/dev/null || true ;;
+	purge)
+		deb-systemd-helper purge "$UNIT" >/dev/null || true
+		deb-systemd-helper unmask "$UNIT" >/dev/null || true ;;
+	esac
+fi
+exit 0

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+UNIT=evl-tpi-proxy.service
+CONF=/etc/tpi-proxy.conf
+
+if [ "$1" = configure ]; then
+	# Enable at boot on first install; keep the admin's choice on upgrade.
+	deb-systemd-helper unmask "$UNIT" >/dev/null || true
+	if deb-systemd-helper --quiet was-enabled "$UNIT"; then
+		deb-systemd-helper enable "$UNIT" >/dev/null || true
+	else
+		deb-systemd-helper update-state "$UNIT" >/dev/null || true
+	fi
+	[ -d /run/systemd/system ] && systemctl daemon-reload || true
+
+	if grep -q '^EVL_HOST=.' "$CONF" && grep -q '^EVL_PASS=.' "$CONF"; then
+		# (deb-systemd-invoke leaves a disabled service alone)
+		[ -d /run/systemd/system ] && deb-systemd-invoke restart "$UNIT" || true
+	else
+		echo
+		echo "tpi-proxy: set EVL_HOST and EVL_PASS before the proxy can start:"
+		echo "    sudo nano $CONF"
+		echo "    sudo systemctl restart evl-tpi-proxy"
+		echo
+	fi
+fi
+exit 0

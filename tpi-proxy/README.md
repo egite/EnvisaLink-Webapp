@@ -13,7 +13,7 @@ command upstream.
 - Gives each command reply (`^xx,yy$` / DSC `500`-`502`) only to the client that
   sent the command, and answers clients itself for a short while if the EnvisaLink
   link drops (see Notes).
-- Runs on an OpenWrt router or any always-on Linux host on the LAN.
+- Runs on an OpenWrt router, a Raspberry Pi or any always-on Linux host on the LAN.
 
 See [`../docs/multi-client-access.md`](../docs/multi-client-access.md) for why this
 exists and the alternative (HTTP) approach.
@@ -125,7 +125,22 @@ chmod 600 /etc/config/envisalink
 logread -e tpi-proxy
 ```
 
-## Install on a Linux host (e.g. the Ubuntu box)
+## Install on a Raspberry Pi (or other Debian-based host)
+
+[`raspberrypi-package/dist/tpi-proxy_1.0.3_all.deb`](raspberrypi-package/dist/) installs
+the proxy as a systemd service, on Raspberry Pi OS Bullseye or newer, 32- or 64-bit:
+
+```sh
+sudo apt install ./tpi-proxy_1.0.3_all.deb
+sudo nano /etc/tpi-proxy.conf              # EnvisaLink IP, password, panel type
+sudo systemctl restart evl-tpi-proxy
+```
+
+See [`raspberrypi-package/INSTALL.md`](raspberrypi-package/INSTALL.md) for moving from
+the router to the Pi, upgrades and troubleshooting. Rebuild with
+`raspberrypi-package/build-deb.sh`.
+
+## Install on any other Linux host, by hand
 
 ```bash
 sudo cp tpi_proxy.py /usr/local/bin/tpi_proxy.py

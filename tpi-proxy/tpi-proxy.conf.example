@@ -1,24 +1,36 @@
-# Copy to /etc/tpi-proxy.conf and edit. chmod 600 - it holds the password.
-# Used by both the OpenWrt init script (sourced) and the systemd unit
-# (EnvironmentFile), so keep it to plain KEY=value lines, no "export".
+# EnvisaLink TPI proxy settings, installed as /etc/tpi-proxy.conf.
+# chmod 600 - it holds the password.
+#
+# Read by both systemd (EnvironmentFile) and the OpenWrt init script (sourced), so
+# keep to plain KEY=value lines: no "export", and no comment after a value (systemd
+# would make it part of the value). Put single quotes around a password that has
+# spaces or special characters: EVL_PASS='my pa$$'
 
-EVL_HOST=192.168.21.123      # the EnvisaLink's IP
+# The EnvisaLink's IP address, TPI port and local password.
+EVL_HOST=192.168.21.123
 EVL_PORT=4025
-EVL_PASS=CHANGEME            # the EnvisaLink's local password
-PANEL=honeywell             # honeywell or dsc
+EVL_PASS=CHANGEME
 
-LISTEN_HOST=0.0.0.0          # interfaces the proxy listens on
-LISTEN_PORT=4025             # clients (HA, the webapp) connect here
+# honeywell or dsc
+PANEL=honeywell
+
+# Where clients (Home Assistant, the webapp) connect to this proxy.
+LISTEN_HOST=0.0.0.0
+LISTEN_PORT=4025
 
 # Password clients must send. Leave unset to require the same as EVL_PASS,
 # so HA/the webapp connect with the password they already use.
 # CLIENT_PASS=CHANGEME
 
-KEEPALIVE=120               # seconds between backstop keepalive polls
+# Seconds between backstop keepalive polls.
+KEEPALIVE=120
 
 # If the EnvisaLink goes quiet or drops, the proxy answers clients' commands itself
 # for up to DOWN_GRACE seconds so Home Assistant doesn't drop its connection (which
-# marks every zone unavailable and resets its last-changed time). Defaults:
-# DOWN_GRACE=300             # outage longer than this: clients are disconnected
-# REPLY_TIMEOUT=3            # answer a command locally if the EVL hasn't in this long (< HA's 5 s)
-# STALL_TIMEOUT=10           # no command replies for this long = EVL hung
+# marks every zone unavailable and resets its last-changed time). Defaults shown.
+# An outage longer than this disconnects the clients:
+# DOWN_GRACE=300
+# Answer a command locally if the EnvisaLink hasn't in this long (keep below HA's 5 s):
+# REPLY_TIMEOUT=3
+# No command replies for this long means the EnvisaLink is hung:
+# STALL_TIMEOUT=10
