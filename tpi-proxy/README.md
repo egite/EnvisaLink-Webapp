@@ -40,11 +40,11 @@ Check with `apk --version` vs `opkg --version` on the router.
 ## Install on apk-based OpenWrt (24.10 / 25.12+) — .apk package
 
 A single, signed, noarch package is in [`openwrt-package/dist/`](openwrt-package/dist/):
-**`luci-app-envisalink-1.0.2.apk`**. It's self-contained — the proxy, its service, the
+**`luci-app-envisalink-1.0.3.apk`**. It's self-contained — the proxy, its service, the
 UCI config and the **Services → Envisalink** UI are all inside, and it depends only on
 packages that are in the OpenWrt feeds (`python3-light`, `python3-asyncio`,
 `python3-logging`, `luci-base`). So it's **one upload, no ordering**. Rebuild with
-`openwrt-package/build-apk.sh` (needs apk-tools 3 + fakeroot). It's signed with the key
+`openwrt-package/build-apk.sh` (needs apk-tools 3; the script shows how to run it in an Alpine container). It's signed with the key
 in `openwrt-package/keys/` so LuCI's uploader (a plain `apk add`) accepts it.
 
 **One-time: trust the signing key** (apk refuses unsigned uploads). Copy the public key
@@ -56,14 +56,14 @@ scp openwrt-package/keys/envisalink-pkg.rsa.pub root@ROUTER:/etc/apk/keys/
 
 **Then, via LuCI** (**System → Software**, router online): **Update lists…** (so apk can
 fetch the dependencies from the feeds), then **Upload Package…** →
-`luci-app-envisalink-1.0.2.apk`. That installs the proxy, the service and the LuCI page
+`luci-app-envisalink-1.0.3.apk`. That installs the proxy, the service and the LuCI page
 and pulls in the dependencies automatically.
 
 Then open **Services → Envisalink**, set the EnvisaLink IP / password / panel type,
 enable, **Save & Apply**, and **Start**.
 
 > **Prefer not to trust a key?** Install over SSH instead, which allows unsigned:
-> `apk add --allow-untrusted ./luci-app-envisalink-1.0.2.apk` (after copying it to the
+> `apk add --allow-untrusted ./luci-app-envisalink-1.0.3.apk` (after copying it to the
 > router). Or use the installer script below, which needs no package at all.
 
 ## Install on any OpenWrt — installer script (no package)
@@ -86,14 +86,14 @@ enable, Save & Apply, and Start.
 ## Install on opkg-based OpenWrt (≤23.05) — package + LuCI menu
 
 Two prebuilt, noarch packages are in [`openwrt-package/dist/`](openwrt-package/dist/):
-`tpi-proxy_1.0.2_all.ipk` (the proxy) and `luci-app-envisalink_1.0.2_all.ipk` (a
+`tpi-proxy_1.0.3_all.ipk` (the proxy) and `luci-app-envisalink_1.0.3_all.ipk` (a
 **Services → Envisalink** page to configure it and start/stop/restart it). Rebuild
 both anytime with `openwrt-package/build-ipk.sh` (needs only `ar`, `tar`, `sed` — no
 OpenWrt SDK).
 
 1. **Update the package lists** so opkg can pull dependencies — LuCI: **System →
    Software → Update lists…**, or `opkg update`.
-2. **Upload `luci-app-envisalink_1.0.2_all.ipk`** in **System → Software → Upload
+2. **Upload `luci-app-envisalink_1.0.3_all.ipk`** in **System → Software → Upload
    Package…**. opkg automatically installs its dependencies: `tpi-proxy` and the
    python3 modules (`python3-light`, `python3-asyncio`, `python3-logging`). The
    router needs internet and a few MB of flash for python3 (use extroot/USB if tight).
@@ -102,7 +102,7 @@ OpenWrt SDK).
 4. Use the **Start / Restart** buttons on that page. The status line shows whether
    it's running. `logread -e tpi-proxy` shows the connection log.
 
-> If you'd rather not use LuCI, upload just `tpi-proxy_1.0.2_all.ipk` and configure
+> If you'd rather not use LuCI, upload just `tpi-proxy_1.0.3_all.ipk` and configure
 > with UCI: `uci set envisalink.main.evl_host=...`, `uci set envisalink.main.evl_pass=...`,
 > `uci set envisalink.main.panel=honeywell`, `uci commit`, then
 > `/etc/init.d/evl-tpi-proxy enable && /etc/init.d/evl-tpi-proxy start`.

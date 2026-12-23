@@ -15,10 +15,14 @@
 #
 # Requirements (build host, not the router):
 #   - apk-tools 3 with mkpkg. Set APK=/path/to/apk if it's not in PATH.
-#   - fakeroot (so packaged files are owned by root:root).
+#   - root or fakeroot (so packaged files are owned by root:root). Some apk builds
+#     ignore fakeroot; the script checks the result and stops if so.
+# Without apk-tools on the host, build in an Alpine container, from tpi-proxy/:
+#   podman run --rm -v "$PWD:/p" alpine sh /p/openwrt-package/build-apk.sh
 set -e
+umask 022
 
-VERSION="${VERSION:-1.0.2}"
+VERSION="${VERSION:-1.0.3}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/.."
 LA="$HERE/luci-app/files"
@@ -30,12 +34,14 @@ KEY="${SIGN_KEY:-$HERE/keys/envisalink-pkg.rsa}"
 mkdir -p "$OUT"
 
 command -v "$APK" >/dev/null 2>&1 || { echo "ERROR: apk-tools 3 not found; set APK=/path/to/apk"; exit 1; }
-command -v fakeroot >/dev/null 2>&1 || { echo "ERROR: fakeroot not found"; exit 1; }
+FAKEROOT=fakeroot
+[ "$(id -u)" = 0 ] && FAKEROOT=
+[ -z "$FAKEROOT" ] || command -v fakeroot >/dev/null 2>&1 || { echo "ERROR: fakeroot not found"; exit 1; }
 
 MAINT="egite <139096069+egite@users.noreply.github.com>"
 
 T=$(mktemp -d)
-fakeroot sh -s "$T" "$SRC" "$HERE" "$LA" "$APK" "$OUT" "$VERSION" "$MAINT" "$KEY" <<'EOS'
+$FAKEROOT sh -s "$T" "$SRC" "$HERE" "$LA" "$APK" "$OUT" "$VERSION" "$MAINT" "$KEY" <<'EOS'
 set -e
 T="$1"; SRC="$2"; HERE="$3"; LA="$4"; APK="$5"; OUT="$6"; VERSION="$7"; MAINT="$8"; KEY="$9"
 SIGN=""; [ -n "$KEY" ] && [ -f "$KEY" ] && SIGN="--sign-key $KEY"
@@ -60,9 +66,16 @@ chown -R root:root "$T/root"
 	--info "description:EnvisaLink TPI proxy with a Services -> Envisalink LuCI page" \
 	--info "depends:python3-light python3-asyncio python3-logging luci-base" \
 	--script "post-install:$HERE/luci-app/postinst" \
+	--script "post-upgrade:$HERE/luci-app/postinst" \
 	$SIGN \
 	--files "$T/root" \
 	--output "$OUT/luci-app-envisalink-$VERSION.apk"
 EOS
 rm -rf "$T"
-echo "built: $OUT/luci-app-envisalink-$VERSION.apk"
+PKG="$OUT/luci-app-envisalink-$VERSION.apk"
+if "$APK" adbdump "$PKG" | grep -E '^ +(user|group): ' | grep -qv ': root$'; then
+	rm -f "$PKG"
+	echo "ERROR: packaged files are not owned by root (apk ignored fakeroot); build as root in a container"
+	exit 1
+fi
+echo "built: $PKG"

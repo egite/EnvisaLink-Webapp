@@ -7,8 +7,9 @@
 # Install luci-app-envisalink and opkg pulls tpi-proxy and the python3 deps too.
 # Needs: ar (binutils), tar, gzip, sed, install.  Run it anywhere with those.
 set -e
+umask 022
 
-VERSION=1.0.2
+VERSION=1.0.3
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/.."                 # the tpi-proxy/ directory (proxy + init live here)
 OUT="$HERE/dist"

@@ -1,7 +1,11 @@
 #!/bin/sh
-# Keep the config private (it holds the EnvisaLink password) and drop LuCI's
-# caches so the Services -> Envisalink entry shows.
-chmod 600 /etc/config/envisalink 2>/dev/null
+# Keep the config private (it holds the EnvisaLink password). The 1.0.2 apk installed
+# it owned by "nobody", and an upgrade keeps the old owner.
+if [ -f /etc/config/envisalink ]; then
+	chown root:root /etc/config/envisalink
+	chmod 600 /etc/config/envisalink
+fi
+# Drop LuCI's caches so the Services -> Envisalink entry shows.
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache 2>/dev/null
 exit 0
